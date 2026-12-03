@@ -1,0 +1,58 @@
+name: reliability-lab
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROJECT_NAME: p10-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - run: python3 scripts/bootstrap-fixtures.py
+      - run: docker compose config --quiet
+      - run: docker compose build api relay worker migrate test
+      - run: docker compose up -d --wait api
+      - run: docker compose run --rm --no-deps test pytest -p no:cacheprovider tests/unit tests/integration
+      - run: docker compose up -d --wait relay worker
+      - run: docker compose run --rm --no-deps test pytest -p no:cacheprovider tests/e2e
+      - name: Verify the internal monitoring stack and bounded smoke workload
+        run: |
+          export LAB_REVISION="$GITHUB_SHA"
+          docker compose -f compose.yaml -f compose.observability.yaml config --quiet
+          docker compose -f compose.yaml -f compose.observability.yaml up -d --wait prometheus grafana api relay worker
+          docker compose -f compose.yaml -f compose.observability.yaml run --rm --no-deps test python -m reliability_lab.check_monitoring
+          mkdir -p test-results
+          docker compose -f compose.yaml -f compose.observability.yaml run --rm --no-deps -T test python -m reliability_lab.performance --profile smoke > test-results/smoke.json
+          docker compose -f compose.yaml -f compose.observability.yaml run --rm --no-deps -T test python -m reliability_lab.demo_report /dev/stdin < test-results/smoke.json > test-results/smoke.html
+          python3 -c 'from pathlib import Path; import hashlib; report = Path("test-results/smoke.json").read_bytes(); assert hashlib.sha256(report).hexdigest() in Path("test-results/smoke.html").read_text()'
+      - name: Save exactly paired smoke reports
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: lab-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            test-results/smoke.json
+            test-results/smoke.html
+          if-no-files-found: error
+          retention-days: 7
+      - name: Run dedicated resilience profile on a fresh isolated stack
+        env:
+          COMPOSE_PROJECT_NAME: p10-resilience-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          docker compose -f compose.yaml -f compose.resilience.yaml config --quiet
+          docker compose -f compose.yaml -f compose.resilience.yaml up -d --wait api
+          docker compose -f compose.yaml -f compose.resilience.yaml run --rm --no-deps test pytest -p no:cacheprovider tests/resilience
+      - if: failure()
+        run: docker compose ps --all
+      - if: always()
+        run: docker compose -f compose.yaml -f compose.observability.yaml down --volumes --remove-orphans
+      - if: always()
+        env:
+          COMPOSE_PROJECT_NAME: p10-resilience-${{ github.run_id }}-${{ github.run_attempt }}
+        run: docker compose -f compose.yaml -f compose.resilience.yaml down --volumes --remove-orphans

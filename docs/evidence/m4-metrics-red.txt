@@ -1,0 +1,106 @@
+.FFFFFF                                                                  [100%]
+=================================== FAILURES ===================================
+_ test_status_classification_distinguishes_throttling_and_errors[400-client_error] _
+
+status = 400, outcome = 'client_error'
+
+    @pytest.mark.parametrize(
+        ("status", "outcome"),
+        [(202, "served"), (400, "client_error"), (409, "conflict"), (429, "rate_limited"),
+         (500, "server_error"), (503, "server_error")],
+    )
+    def test_status_classification_distinguishes_throttling_and_errors(status, outcome):
+>       assert status_outcome(status) == outcome
+E       AssertionError: assert 'served' == 'client_error'
+E
+E         - client_error
+E         + served
+
+tests/unit/test_observability.py:12: AssertionError
+_ test_status_classification_distinguishes_throttling_and_errors[409-conflict] _
+
+status = 409, outcome = 'conflict'
+
+    @pytest.mark.parametrize(
+        ("status", "outcome"),
+        [(202, "served"), (400, "client_error"), (409, "conflict"), (429, "rate_limited"),
+         (500, "server_error"), (503, "server_error")],
+    )
+    def test_status_classification_distinguishes_throttling_and_errors(status, outcome):
+>       assert status_outcome(status) == outcome
+E       AssertionError: assert 'served' == 'conflict'
+E
+E         - conflict
+E         + served
+
+tests/unit/test_observability.py:12: AssertionError
+_ test_status_classification_distinguishes_throttling_and_errors[429-rate_limited] _
+
+status = 429, outcome = 'rate_limited'
+
+    @pytest.mark.parametrize(
+        ("status", "outcome"),
+        [(202, "served"), (400, "client_error"), (409, "conflict"), (429, "rate_limited"),
+         (500, "server_error"), (503, "server_error")],
+    )
+    def test_status_classification_distinguishes_throttling_and_errors(status, outcome):
+>       assert status_outcome(status) == outcome
+E       AssertionError: assert 'served' == 'rate_limited'
+E
+E         - rate_limited
+E         + served
+
+tests/unit/test_observability.py:12: AssertionError
+_ test_status_classification_distinguishes_throttling_and_errors[500-server_error] _
+
+status = 500, outcome = 'server_error'
+
+    @pytest.mark.parametrize(
+        ("status", "outcome"),
+        [(202, "served"), (400, "client_error"), (409, "conflict"), (429, "rate_limited"),
+         (500, "server_error"), (503, "server_error")],
+    )
+    def test_status_classification_distinguishes_throttling_and_errors(status, outcome):
+>       assert status_outcome(status) == outcome
+E       AssertionError: assert 'served' == 'server_error'
+E
+E         - server_error
+E         + served
+
+tests/unit/test_observability.py:12: AssertionError
+_ test_status_classification_distinguishes_throttling_and_errors[503-server_error] _
+
+status = 503, outcome = 'server_error'
+
+    @pytest.mark.parametrize(
+        ("status", "outcome"),
+        [(202, "served"), (400, "client_error"), (409, "conflict"), (429, "rate_limited"),
+         (500, "server_error"), (503, "server_error")],
+    )
+    def test_status_classification_distinguishes_throttling_and_errors(status, outcome):
+>       assert status_outcome(status) == outcome
+E       AssertionError: assert 'served' == 'server_error'
+E
+E         - server_error
+E         + served
+
+tests/unit/test_observability.py:12: AssertionError
+_____________ test_route_labels_never_contain_ids_or_unknown_paths _____________
+
+    def test_route_labels_never_contain_ids_or_unknown_paths():
+>       assert route_label("/orders") == "orders"
+E       AssertionError: assert '/orders' == 'orders'
+E
+E         - orders
+E         + /orders
+E         ? +
+
+tests/unit/test_observability.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_observability.py::test_status_classification_distinguishes_throttling_and_errors[400-client_error]
+FAILED tests/unit/test_observability.py::test_status_classification_distinguishes_throttling_and_errors[409-conflict]
+FAILED tests/unit/test_observability.py::test_status_classification_distinguishes_throttling_and_errors[429-rate_limited]
+FAILED tests/unit/test_observability.py::test_status_classification_distinguishes_throttling_and_errors[500-server_error]
+FAILED tests/unit/test_observability.py::test_status_classification_distinguishes_throttling_and_errors[503-server_error]
+FAILED tests/unit/test_observability.py::test_route_labels_never_contain_ids_or_unknown_paths
+6 failed, 1 passed in 0.14s

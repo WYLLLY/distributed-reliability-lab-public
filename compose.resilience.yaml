@@ -1,0 +1,20 @@
+services:
+  redis-proxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa
+    command: ["-host", "0.0.0.0", "-config", "/lab/toxiproxy.json"]
+    volumes:
+      - ./infra/toxiproxy.json:/lab/toxiproxy.json:ro
+    depends_on:
+      redis:
+        condition: service_healthy
+  api:
+    environment:
+      REDIS_URL: redis://redis-proxy:16379/0
+    depends_on:
+      redis-proxy:
+        condition: service_started
+  test:
+    environment:
+      REDIS_URL: redis://redis-proxy:16379/0
+      LAB_TOXIPROXY_URL: http://redis-proxy:8474
+      LAB_RESILIENCE_MODE: isolated

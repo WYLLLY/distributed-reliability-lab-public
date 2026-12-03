@@ -1,0 +1,46 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_______________ test_lost_stream_does_not_strand_accepted_order ________________
+
+    def test_lost_stream_does_not_strand_accepted_order():
+        config = Settings.from_env()
+        repo = Repository(config.database_url)
+        stream = Stream(config.redis_url)
+        order = repo.create(f"lab-reset-{uuid4().hex}", 1)
+        event = repo.get_event(order.id)
+        stream.ensure_group()
+        relay_once(repo, stream)
+        assert any(fields["event_id"] == str(event.id) for _, fields in stream.client.xrange(STREAM))
+        try:
+            # The test profile owns this one synthetic stream and no other keys.
+            assert stream.client.delete(STREAM) == 1
+            assert stream.client.exists(STREAM) == 0
+            assert repo.get(order.id).state == "WAITING"
+
+            def recovered():
+                stream.ensure_group()
+                relay_once(repo, stream)
+                consume_once(repo, stream, "test-recovered-worker")
+                return repo.get(order.id).state == "REJECTED"
+
+>           eventually(recovered, timeout=3)
+
+tests/resilience/test_stream_recovery.py:40:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+predicate = <function test_lost_stream_does_not_strand_accepted_order.<locals>.recovered at 0x7efee8d31580>
+timeout = 3
+
+    def eventually(predicate, timeout=5):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.02)
+>       raise AssertionError("lab recovery condition was not reached within its deadline")
+E       AssertionError: lab recovery condition was not reached within its deadline
+
+tests/resilience/test_stream_recovery.py:16: AssertionError
+=========================== short test summary info ============================
+FAILED tests/resilience/test_stream_recovery.py::test_lost_stream_does_not_strand_accepted_order
+1 failed in 3.34s

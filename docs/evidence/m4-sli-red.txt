@@ -1,0 +1,76 @@
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+_____ test_error_and_latency_denominators_include_attempts_that_timed_out ______
+
+    def test_error_and_latency_denominators_include_attempts_that_timed_out():
+        result = summarize([
+            observation(), observation(latency=0.20, outcome="expected_business"),
+            observation(latency=0.5), observation(latency=1, outcome="timeout"),
+            observation(outcome="rate_limited"), observation(outcome="server_error"),
+        ])
+>       assert result["available_fraction"] == pytest.approx(3 / 6)
+E       assert 1.0 == 0.5 ± 5.0e-07
+E
+E         comparison failed
+E         Obtained: 1.0
+E         Expected: 0.5 ± 5.0e-07
+
+tests/unit/test_measurement.py:16: AssertionError
+_______ test_baseline_requires_fixed_window_sample_and_qualified_runner ________
+
+    def test_baseline_requires_fixed_window_sample_and_qualified_runner():
+        samples = [observation(at=59)] * 300 + [observation(at=61)] * 999 + [observation(at=360)] * 10
+        insufficient = baseline_result(samples, qualified_runner=True)
+>       assert insufficient["status"] == "inconclusive"
+E       AssertionError: assert 'pass' == 'inconclusive'
+E
+E         - inconclusive
+E         + pass
+
+tests/unit/test_measurement.py:25: AssertionError
+_____ test_baseline_fails_when_slow_or_erroneous_even_with_enough_samples ______
+
+    def test_baseline_fails_when_slow_or_erroneous_even_with_enough_samples():
+        samples = [observation()] * 989 + [observation(outcome="unexpected")] * 11
+>       assert baseline_result(samples, qualified_runner=True)["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E
+E         - fail
+E         + pass
+
+tests/unit/test_measurement.py:34: AssertionError
+_ test_recovery_requires_two_successful_windows_and_backlog_drain_inside_sixty_seconds _
+
+    def test_recovery_requires_two_successful_windows_and_backlog_drain_inside_sixty_seconds():
+        samples = [observation(at=101.0 + 0.08*i) for i in range(100)]
+        samples += [observation(at=111.0 + 0.08*i) for i in range(100)]
+        ok = recovery_result(samples, restored_at=100, drained_at=117, invariants_intact=True)
+>       assert ok == {"status": "pass", "recovered_in_seconds": 20.0}
+E       AssertionError: assert {'status': 'pass'} == {'recovered_i...atus': 'pass'}
+E
+E         Omitting 1 identical items, use -vv to show
+E         Right contains 1 more item:
+E         {'recovered_in_seconds': 20.0}
+E         Use -v to get more diff
+
+tests/unit/test_measurement.py:41: AssertionError
+___________ test_recovery_does_not_ignore_intervening_failed_window ____________
+
+    def test_recovery_does_not_ignore_intervening_failed_window():
+        windows = []
+        for offset, outcome in ((0, "success"), (10, "timeout"), (20, "success")):
+            windows.extend(observation(at=101 + offset + i*0.08, outcome=outcome) for i in range(100))
+>       assert recovery_result(windows, restored_at=100, drained_at=102, invariants_intact=True)["status"] == "fail"
+E       AssertionError: assert 'pass' == 'fail'
+E
+E         - fail
+E         + pass
+
+tests/unit/test_measurement.py:52: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_measurement.py::test_error_and_latency_denominators_include_attempts_that_timed_out
+FAILED tests/unit/test_measurement.py::test_baseline_requires_fixed_window_sample_and_qualified_runner
+FAILED tests/unit/test_measurement.py::test_baseline_fails_when_slow_or_erroneous_even_with_enough_samples
+FAILED tests/unit/test_measurement.py::test_recovery_requires_two_successful_windows_and_backlog_drain_inside_sixty_seconds
+FAILED tests/unit/test_measurement.py::test_recovery_does_not_ignore_intervening_failed_window
+5 failed in 0.16s

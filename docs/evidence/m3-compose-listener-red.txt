@@ -1,0 +1,30 @@
+.F.....                                                                  [100%]
+=================================== FAILURES ===================================
+_______ test_accepts_only_the_fixed_compose_wildcard_aliases[[::]:16379] _______
+
+listener = '[::]:16379'
+
+    @pytest.mark.parametrize("listener", ["0.0.0.0:16379", "[::]:16379"])
+    def test_accepts_only_the_fixed_compose_wildcard_aliases(listener):
+>       assert_expected_routes(
+            "http://redis-proxy:8474", {"listen": listener, "upstream": "redis:6379"},
+        )
+
+tests/resilience/test_redis_proxy.py:34:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+control_url = 'http://redis-proxy:8474'
+state = {'listen': '[::]:16379', 'upstream': 'redis:6379'}
+
+    def assert_expected_routes(control_url, state):
+        _, expected_listener, expected_upstream = TOPOLOGIES[control_url]
+>       assert state["listen"] == expected_listener
+E       AssertionError: assert '[::]:16379' == '0.0.0.0:16379'
+E
+E         - 0.0.0.0:16379
+E         + [::]:16379
+
+tests/resilience/test_redis_proxy.py:28: AssertionError
+=========================== short test summary info ============================
+FAILED tests/resilience/test_redis_proxy.py::test_accepts_only_the_fixed_compose_wildcard_aliases[[::]:16379]
+1 failed, 6 passed, 3 deselected in 0.88s

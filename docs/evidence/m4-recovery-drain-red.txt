@@ -1,0 +1,17 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_recovery_requires_visibility_through_backlog_drain ____________
+
+    def test_recovery_requires_visibility_through_backlog_drain():
+        early = [observation(at=101.0 + 0.08*i) for i in range(100)]
+        early += [observation(at=111.0 + 0.08*i) for i in range(100)]
+>       assert recovery_result(early, restored_at=100, drained_at=140, invariants_intact=True)["status"] == "inconclusive"
+E       AssertionError: assert 'pass' == 'inconclusive'
+E
+E         - inconclusive
+E         + pass
+
+tests/unit/test_measurement.py:64: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_measurement.py::test_recovery_requires_visibility_through_backlog_drain
+1 failed, 6 deselected in 0.11s

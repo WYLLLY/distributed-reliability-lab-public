@@ -1,0 +1,33 @@
+............F.....F                                                      [100%]
+=================================== FAILURES ===================================
+____ test_order_contract_requires_exact_quantity_and_predeclared_rejection _____
+
+    def test_order_contract_requires_exact_quantity_and_predeclared_rejection():
+        from reliability_lab.performance_contract import evaluate_order
+
+        order_id = "00000000-0000-0000-0000-000000000001"
+        body = {"id": order_id, "sku": "demo-widget", "state": "WAITING", "quantity": 1}
+        assert evaluate_order(body, order_id, 1) == ("success", order_id)
+>       assert evaluate_order(body, order_id, 2) == ("unexpected", None)
+E       AssertionError: assert ('success', '...000000000001') == ('unexpected', None)
+E
+E         At index 0 diff: 'success' != 'unexpected'
+E         Use -v to get more diff
+
+tests/unit/test_performance_contract.py:45: AssertionError
+________ test_recovery_is_inconclusive_for_nonadjacent_eligible_windows ________
+
+    def test_recovery_is_inconclusive_for_nonadjacent_eligible_windows():
+        samples = [observation(at=101.0 + 0.08*i) for i in range(100)]
+        samples += [observation(at=121.0 + 0.08*i) for i in range(100)]
+>       assert recovery_result(samples, restored_at=100, drained_at=117, invariants_intact=True)["status"] == "inconclusive"
+E       AssertionError: assert 'fail' == 'inconclusive'
+E
+E         - inconclusive
+E         + fail
+
+tests/unit/test_measurement.py:58: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_performance_contract.py::test_order_contract_requires_exact_quantity_and_predeclared_rejection
+FAILED tests/unit/test_measurement.py::test_recovery_is_inconclusive_for_nonadjacent_eligible_windows
+2 failed, 17 passed in 0.14s

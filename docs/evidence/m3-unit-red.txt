@@ -1,0 +1,64 @@
+F.FF                                                                     [100%]
+=================================== FAILURES ===================================
+______ test_retries_with_bounded_deterministic_jitter_and_stops_on_budget ______
+
+    def test_retries_with_bounded_deterministic_jitter_and_stops_on_budget():
+        calls, delays = [], []
+
+        def unfortunate():
+            calls.append(True)
+            raise DependencyUnavailable
+
+        with pytest.raises(DependencyUnavailable):
+            RetryPolicy(attempts=4, base_delay=0.1, max_delay=0.2).run(
+                unfortunate, (DependencyUnavailable,), sleep=delays.append, random=lambda: 0.5
+            )
+>       assert len(calls) == 4
+E       assert 1 == 4
+E        +  where 1 = len([True])
+
+tests/unit/test_resilience.py:21: AssertionError
+________ test_breaker_opens_then_probes_and_closes_using_injected_clock ________
+
+    def test_breaker_opens_then_probes_and_closes_using_injected_clock():
+        now, calls = [10.0], []
+
+        def unavailable():
+            calls.append(True)
+            raise DependencyUnavailable
+
+        breaker = CircuitBreaker(failure_threshold=2, cooldown=1.5, clock=lambda: now[0])
+        for _ in range(2):
+            with pytest.raises(DependencyUnavailable):
+                breaker.run(unavailable, (DependencyUnavailable,))
+>       assert breaker.state == "OPEN"
+E       AssertionError: assert 'CLOSED' == 'OPEN'
+E
+E         - OPEN
+E         + CLOSED
+
+tests/unit/test_resilience.py:46: AssertionError
+_______________ test_failed_probe_reopens_with_a_fresh_cooldown ________________
+
+    def test_failed_probe_reopens_with_a_fresh_cooldown():
+        now = [0.0]
+        breaker = CircuitBreaker(failure_threshold=1, cooldown=1.5, clock=lambda: now[0])
+
+        def unavailable():
+            raise DependencyUnavailable
+
+        with pytest.raises(DependencyUnavailable):
+            breaker.run(unavailable, (DependencyUnavailable,))
+        now[0] = 1.5
+        with pytest.raises(DependencyUnavailable):
+            breaker.run(unavailable, (DependencyUnavailable,))
+>       with pytest.raises(CircuitOpen) as opened:
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'reliability_lab.resilience.CircuitOpen'>
+
+tests/unit/test_resilience.py:73: Failed
+=========================== short test summary info ============================
+FAILED tests/unit/test_resilience.py::test_retries_with_bounded_deterministic_jitter_and_stops_on_budget
+FAILED tests/unit/test_resilience.py::test_breaker_opens_then_probes_and_closes_using_injected_clock
+FAILED tests/unit/test_resilience.py::test_failed_probe_reopens_with_a_fresh_cooldown
+3 failed, 1 passed in 0.14s

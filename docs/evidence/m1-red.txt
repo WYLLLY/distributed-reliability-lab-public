@@ -1,0 +1,41 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.0.2, pluggy-1.7.0
+rootdir: <isolated local checkout>
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collected 2 items
+
+tests/unit/test_contract.py FF                                           [100%]
+
+=================================== FAILURES ===================================
+___________________ test_order_requires_a_positive_quantity ____________________
+
+    def test_order_requires_a_positive_quantity():
+        from pydantic import ValidationError
+        import pytest
+
+>       with pytest.raises(ValidationError):
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       Failed: DID NOT RAISE <class 'pydantic_core._pydantic_core.ValidationError'>
+
+tests/unit/test_contract.py:10: Failed
+____________________ test_event_fields_serialize_stable_ids ____________________
+
+    def test_event_fields_serialize_stable_ids():
+        event_id = UUID(int=1)
+        order_id = UUID(int=2)
+>       assert event_fields(event_id, order_id) == {
+            "event_id": str(event_id), "order_id": str(order_id)
+        }
+E       AssertionError: assert {} == {'event_id': ...000000000002'}
+E
+E         Right contains 2 more items:
+E         {'event_id': '00000000-0000-0000-0000-000000000001',
+E          'order_id': '00000000-0000-0000-0000-000000000002'}
+E         Use -v to get more diff
+
+tests/unit/test_contract.py:17: AssertionError
+=========================== short test summary info ============================
+FAILED tests/unit/test_contract.py::test_order_requires_a_positive_quantity
+FAILED tests/unit/test_contract.py::test_event_fields_serialize_stable_ids - ...
+============================== 2 failed in 0.24s ===============================

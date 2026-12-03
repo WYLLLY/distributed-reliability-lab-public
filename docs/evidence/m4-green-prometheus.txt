@@ -1,0 +1,1 @@
+Real Prometheus scraped lab-native-api and observed PostgreSQL backlog sampling success.

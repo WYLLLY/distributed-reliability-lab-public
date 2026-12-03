@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 2s
+scrape_configs:
+  - job_name: lab-api
+    static_configs:
+      - targets: ["api:8000"]
+  - job_name: lab-relay
+    static_configs:
+      - targets: ["relay:9101"]
+  - job_name: lab-worker
+    static_configs:
+      - targets: ["worker:9102"]

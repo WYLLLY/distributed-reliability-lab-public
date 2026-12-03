@@ -1,0 +1,86 @@
+name: reliability-lab
+x-settings: &settings
+  DATABASE_URL: postgresql://lab@db:5432/lab
+  REDIS_URL: redis://redis:6379/0
+x-fixtures: &fixtures
+  LAB_CLIENT_A_TOKEN: ${LAB_CLIENT_A_TOKEN:?Run python3 scripts/bootstrap-fixtures.py}
+  LAB_CLIENT_B_TOKEN: ${LAB_CLIENT_B_TOKEN:?Run python3 scripts/bootstrap-fixtures.py}
+x-runtime: &runtime
+  build:
+    context: .
+    target: runtime
+  environment: *settings
+services:
+  db:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_DB: lab
+      # Isolated synthetic lab only. No host port or external data.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "lab", "-d", "lab"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+  redis:
+    image: redis:8-alpine@sha256:5af80107c1eeecb484a2269b80a26d12bfa6521787da4663bd9f19f60a163483
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *runtime
+    command: ["python", "-m", "reliability_lab.cli", "migrate"]
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *runtime
+    environment:
+      <<: [*settings, *fixtures]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+  relay:
+    <<: *runtime
+    command: ["python", "-m", "reliability_lab.cli", "relay"]
+    depends_on:
+      api:
+        condition: service_healthy
+  worker:
+    <<: *runtime
+    command: ["python", "-m", "reliability_lab.cli", "worker"]
+    depends_on:
+      api:
+        condition: service_healthy
+  test:
+    profiles: ["test"]
+    build:
+      context: .
+      target: test
+    environment:
+      <<: [*settings, *fixtures]
+      LAB_BASE_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+      relay:
+        condition: service_started
+      worker:
+        condition: service_started
+volumes:
+  pgdata:
+networks:
+  default:
+    internal: true

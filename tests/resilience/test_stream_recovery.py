@@ -44,15 +44,19 @@ def test_lost_stream_does_not_strand_accepted_order():
         assert stream.client.exists(STREAM) == 0
         assert repo.get(order.id).state == "WAITING"
 
+        reissued = set()
+
         def recovered():
             stream.ensure_group()
             relay_once(repo, stream)
+            reissued.update(fields["event_id"] for _, fields in stream.client.xrange(STREAM))
             consume_once(repo, stream, "test-recovered-worker")
             return repo.get(order.id).state == "REJECTED"
 
         eventually(recovered, timeout=3)
         seen = stream.client.xrange(STREAM)
-        assert any(fields["event_id"] == str(event.id) for _, fields in seen)
+        assert str(event.id) in reissued
+        assert not any(fields["event_id"] == str(event.id) for _, fields in seen)
         assert stream.client.xpending(STREAM, GROUP)["pending"] == 0
     finally:
         stream.ensure_group()

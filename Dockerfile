@@ -7,6 +7,9 @@ RUN pip install --no-cache-dir "uv==${UV_VERSION}"
 COPY pyproject.toml uv.lock ./
 
 FROM base AS runtime
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 RUN uv sync --locked --no-dev --no-editable --no-python-downloads \
     && groupadd --system lab && useradd --system --gid lab --no-create-home lab
 COPY src ./src

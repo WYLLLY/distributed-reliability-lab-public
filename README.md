@@ -170,3 +170,8 @@ Start with the [fresh-checkout runbook](docs/runbook.md), then read the
 GitHub Actions run publishes a JSON/HTML pair under **Artifacts**.
 The files report the tested revision, samples and observable limits; they are
 not production availability or capacity claims.
+
+The worker uses Redis 8.2 acknowledgement with conditional deletion after durable SQL
+commit. Unread and pending deliveries remain available. PostgreSQL retains the
+orders and outbox for recovery. Migration startup checks applied SQL hashes and
+records hashes for unchanged pre-existing published migrations.

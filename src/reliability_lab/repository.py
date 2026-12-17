@@ -1,3 +1,4 @@
+from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
@@ -7,6 +8,15 @@ from psycopg.rows import dict_row
 from reliability_lab.contracts import Event, Order
 from reliability_lab.idempotency import IdempotencyConflict, RequestIdentity
 from reliability_lab.runtime import assert_no_ambient_pg_routing, validate_database_url
+
+
+# Released migrations preceding the checksum column. Upgrade adds an identity
+# only for an unchanged published migration, even on an already-migrated DB.
+LEGACY_MIGRATION_HASHES = {
+    "001_initial.sql": "de28047bff2a2941c9c5ef556eca164225c81b8937c0ee09b510a73c26566918",
+    "002_idempotency.sql": "5482f433c085311c9040e33dfeb65423e57e0839e94c80a5adbb782f75b98d2c",
+    "003_outbox_retry.sql": "219f5d19c13c03b4d37f620ed478464abdf433387107ac8eb30a86bab9e3af51",
+}
 
 
 class Repository:
@@ -46,13 +56,26 @@ class Repository:
             conn.execute(
                 "CREATE TABLE IF NOT EXISTS schema_versions (name text PRIMARY KEY)"
             )
-            for path in sorted(scripts.glob("[0-9]*.sql")):
-                new = conn.execute(
-                    "INSERT INTO schema_versions(name) VALUES (%s) ON CONFLICT DO NOTHING RETURNING name",
-                    (path.name,),
-                ).fetchone()
-                if new:
-                    conn.execute(path.read_text())
+            conn.execute("ALTER TABLE schema_versions ADD COLUMN IF NOT EXISTS sha256 text")
+            paths = {path.name: path for path in sorted(scripts.glob("[0-9]*.sql"))}
+            applied = {
+                row["name"]: row["sha256"]
+                for row in conn.execute("SELECT name, sha256 FROM schema_versions")
+            }
+            if applied.keys() - paths.keys():
+                raise ValueError("Applied migration is missing from the release")
+            for name, path in paths.items():
+                source = path.read_bytes()
+                checksum = sha256(source).hexdigest()
+                if name in applied:
+                    expected = applied[name] or LEGACY_MIGRATION_HASHES.get(name)
+                    if expected != checksum:
+                        raise ValueError(f"Applied migration checksum mismatch: {name}")
+                    if applied[name] is None:
+                        conn.execute("UPDATE schema_versions SET sha256=%s WHERE name=%s", (checksum, name))
+                else:
+                    conn.execute(source.decode("utf-8"))
+                    conn.execute("INSERT INTO schema_versions(name, sha256) VALUES (%s, %s)", (name, checksum))
             conn.execute((scripts / "seed.sql").read_text())
 
     def create(

@@ -49,7 +49,9 @@ class Stream:
         return entries
 
     def ack(self, message_id: str):
-        self.client.xack(STREAM, GROUP, message_id)
+        # Acknowledge and conditionally remove in one Redis operation. Redis
+        # keeps the entry if another consumer group still needs it.
+        self.client.xackdel(STREAM, GROUP, message_id, ref_policy="ACKED")
 
     def recover_group(self, exc: ResponseError):
         if not str(exc).startswith("NOGROUP"):
